@@ -82,12 +82,23 @@ if ($Rebuild -or -not (Test-Path $ZipPath)) {
 # 1. Install Plugin into Visual Paradigm plugins directory
 Write-Host "[1/4] Installing plugin to: $TargetPluginDir" -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $VpPluginsDir | Out-Null
-if (Test-Path $TargetPluginDir) {
-    Remove-Item -Path $TargetPluginDir -Recurse -Force -ErrorAction SilentlyContinue
+$MainJar = Join-Path $TargetPluginDir "lib\visual-paradigm-mcp-plugin.jar"
+$VpListening = Get-NetTCPConnection -LocalPort 2026 -State Listen -ErrorAction SilentlyContinue
+
+if ((Test-Path $MainJar) -and $VpListening -and (-not $Rebuild)) {
+    Write-Host "      -> Plugin is already installed and active in running Visual Paradigm." -ForegroundColor Green
+} else {
+    try {
+        if (Test-Path $TargetPluginDir) {
+            Remove-Item -Path $TargetPluginDir -Recurse -Force -ErrorAction Stop
+        }
+        New-Item -ItemType Directory -Force -Path $TargetPluginDir | Out-Null
+        Expand-Archive -Path $ZipPath -DestinationPath $TargetPluginDir -Force
+        Write-Host "      -> Installed pre-built plugin successfully." -ForegroundColor Green
+    } catch {
+        Write-Host "      -> Note: Visual Paradigm currently locks plugin JARs ($($_.Exception.Message)). Close VP to update JARs." -ForegroundColor Yellow
+    }
 }
-New-Item -ItemType Directory -Force -Path $TargetPluginDir | Out-Null
-Expand-Archive -Path $ZipPath -DestinationPath $TargetPluginDir -Force
-Write-Host "      -> Installed pre-built plugin successfully." -ForegroundColor Green
 
 # 2. Install Skill for Antigravity, Claude Code, and Codex
 Write-Host "[2/4] Installing 'visual-paradigm' AI Skill..." -ForegroundColor Cyan

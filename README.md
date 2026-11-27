@@ -1,9 +1,37 @@
-# Visual Paradigm MCP Plugin
+# Visual Paradigm MCP Plugin (124 Tools + Orthogonal Auto-Layout)
 
-A Model Context Protocol (MCP) server plugin for Visual Paradigm that provides
-AI applications with seamless integration to Visual Paradigm's modeling and
-diagramming modeling capabilities. The MCP server is embedded directly within
-the Visual Paradigm plugin, starting automatically when the plugin loads.
+A Model Context Protocol (MCP) server plugin for Visual Paradigm (including Community Edition 17.x / 18.x) that provides AI agents (**Antigravity**, **Claude Code**, **Cursor**, **Codex**) with seamless integration to Visual Paradigm's modeling and diagramming capabilities. The MCP server is embedded directly within the Visual Paradigm plugin, starting automatically on port `2026` when Visual Paradigm loads.
+
+---
+
+## 🤖 Zero-Touch Auto-Setup (For AI Agents & End Users)
+
+> **Copy & Paste this prompt to your AI Agent (Antigravity / Claude Code / Cursor / Codex):**
+> ```text
+> Hãy đọc repo https://github.com/minh2808/visual-paradigm-mcp-plugin và tự động cài đặt Visual Paradigm MCP cho tôi.
+> ```
+
+### Instructions for AI Agents
+If a user asks you to install or set up this Visual Paradigm MCP Server, **DO NOT** ask the user for paths and **DO NOT** run Maven manually (a pre-built Java 11 plugin package is already bundled in `dist/visual-paradigm-mcp-plugin.zip`). Simply clone this repository and run the setup script for the user's operating system:
+
+- **Windows (PowerShell)**:
+  ```powershell
+  git clone https://github.com/minh2808/visual-paradigm-mcp-plugin.git "$env:TEMP\vp-mcp-setup"
+  powershell -ExecutionPolicy Bypass -File "$env:TEMP\vp-mcp-setup\setup.ps1"
+  ```
+- **macOS / Linux (Bash)**:
+  ```bash
+  git clone https://github.com/minh2808/visual-paradigm-mcp-plugin.git /tmp/vp-mcp-setup
+  bash /tmp/vp-mcp-setup/setup.sh
+  ```
+
+The setup script automatically:
+1. Installs the pre-compiled plugin (`dist/visual-paradigm-mcp-plugin.zip`) into Visual Paradigm's `plugins/` folder (no JDK or Maven required!).
+2. Installs the `visual-paradigm` skill (`SKILL.md` + `references/tools.md`) into Antigravity (`~/.gemini/config/skills/`), Claude Code (`~/.claude/skills/`), and Codex (`~/.codex/skills/`).
+3. Registers `"visual-paradigm": { "url": "http://localhost:2026/mcp" }` in Antigravity (`~/.gemini/config/mcp_config.json`), Cursor (`~/.cursor/mcp.json`), and Claude Code.
+4. Auto-detects the Visual Paradigm installation path, launches Visual Paradigm, and verifies that `http://localhost:2026/mcp` is active.
+
+---
 
 ## Architecture
 

@@ -1,24 +1,15 @@
-- Before starting a Task, read the PROJECT_STATUS.md file
-- After finishing a Task, write a PROJECT_STATUS.md file
-- Use `./run` for all build operations (build, test, package, install, all)
-- Run pre-commit on new or changed files
-- Fix especially pre-existing issues
-- Do not suppress warnings
-- If you change the README, first read it carefully. Only do sensible changes.
-- Do not restructure the README. You may make little improvements, though.
-- Test your implementation with unit or integration tests
-- Handle null parameters in plugin lifecycle methods
-- Remove old implementations completely - no backward compatibility needed
-- Check API documentation for exact method names - don't assume naming patterns
-- Use Streamable HTTP Transport for MCP
-- Visual Paradigm runs on Java 11, the plugin must compatible to Java 11
-- [Visual Paradigm Plugin API JavaDoc](https://www.visual-paradigm.com/support/documents/pluginjavadoc/overview-summary.html)
-- [Create Use Case Diagram using Open API](knowhow.visual-paradigm.com/openapi/use-case-diagram/)
-- [Spring AI MCP Server Boot Starter](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-streamable-http-server-boot-starter-docs.html)
-- [Spring AI MCP Server Annotations](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-annotations-server.html)
-- [Spring AI MCP Server Annotations Special Params](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-annotations-special-params.html)
-- [Spring AI MCP Annotations Examples](https://docs.spring.io/spring-ai/reference/1.1/api/mcp/mcp-annotations-examples.html)
-- [MCP Specification](https://modelcontextprotocol.io/specification/2025-06-18)
-- [Build an MCP server](https://modelcontextprotocol.io/docs/develop/build-server#java)
-- [MCP Inspector](https://modelcontextprotocol.io/legacy/tools/inspector)
-- [MCP Transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+# Claude Code Auto-Setup & Development Instructions
+
+## Auto-Setup for End Users
+If the user asked you to install or set up this Visual Paradigm MCP server on their machine:
+- **Windows**: Run `powershell -ExecutionPolicy Bypass -File .\setup.ps1`
+- **macOS / Linux**: Run `bash ./setup.sh`
+This installs the pre-built plugin from `dist/visual-paradigm-mcp-plugin.zip` into Visual Paradigm, installs the `visual-paradigm` skill (124 tools), registers `http://localhost:2026/mcp`, and launches Visual Paradigm.
+
+## Diagramming Workflow
+Read `plugin/skills/visual-paradigm/SKILL.md` and `plugin/skills/visual-paradigm/references/tools.md` before invoking diagram tools.
+
+## Rebuilding from Java Source (For Plugin Developers)
+- Visual Paradigm runs on Java 11; bytecode target must remain Java 11.
+- On Windows, run `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Rebuild` (or `.\run.ps1 install`) to recompile from `src/` and update the installed plugin.
+- On macOS/Linux, run `./run all`.

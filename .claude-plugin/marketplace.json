@@ -1,10 +1,10 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "visual-paradigm-mcp",
-  "description": "Draw UML, ERD, BPMN, DFD and flowchart diagrams in Visual Paradigm from Claude Code or Codex.",
+  "description": "Draw UML, ERD, BPMN, DFD and flowchart diagrams in Visual Paradigm from Antigravity, Claude Code, Cursor or Codex.",
   "owner": {
-    "name": "orgatex",
-    "url": "https://github.com/orgatex"
+    "name": "minh2808",
+    "url": "https://github.com/minh2808"
   },
   "plugins": [
     {

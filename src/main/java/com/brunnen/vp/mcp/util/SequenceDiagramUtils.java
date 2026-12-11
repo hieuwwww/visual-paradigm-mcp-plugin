@@ -30,6 +30,44 @@ public final class SequenceDiagramUtils {
         .collect(Collectors.toList());
   }
 
+  /** Find either an ordinary lifeline or a native sequence actor by its diagram handle. */
+  public static IModelElement findParticipantByName(IInteractionDiagramUIModel diagram, String name) {
+    if (diagram == null || name == null) {
+      return null;
+    }
+    IModelElement classifierMatch = null;
+    for (IShapeUIModel shape : diagram.toShapeUIModelArray()) {
+      IModelElement model = shape.getModelElement();
+      IModelElement classifier;
+      if (model instanceof com.vp.plugin.model.IInteractionActor) {
+        classifier = ((com.vp.plugin.model.IInteractionActor) model).getReferencedActor();
+      } else if (model instanceof IInteractionLifeLine) {
+        classifier = ((IInteractionLifeLine) model).getBaseClassifierAsModel();
+      } else {
+        continue;
+      }
+      if (name.equals(model.getName()) || name.equals(shape.getCustomText())) {
+        return model;
+      }
+      if (classifierMatch == null && classifier != null && name.equals(classifier.getName())) {
+        classifierMatch = model;
+      }
+    }
+    return classifierMatch;
+  }
+
+  /** All message endpoints on the diagram, including native actors. */
+  public static List<IModelElement> getAllParticipants(IInteractionDiagramUIModel diagram) {
+    List<IModelElement> participants = new ArrayList<>();
+    for (IShapeUIModel shape : diagram.toShapeUIModelArray()) {
+      IModelElement model = shape.getModelElement();
+      if (model instanceof IInteractionLifeLine || model instanceof com.vp.plugin.model.IInteractionActor) {
+        participants.add(model);
+      }
+    }
+    return participants;
+  }
+
   /**
    * Find a lifeline by name in a sequence diagram.
    *

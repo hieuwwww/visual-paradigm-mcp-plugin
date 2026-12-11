@@ -164,7 +164,7 @@ getDiagramElements(D)
 - Leave `alias` empty and refer to lifelines everywhere by `lifelineName`. An alias makes VP report the alias as the name and message lookups by `lifelineName` then fail, producing messages that float at x=0.
 - Message anchoring: messages are anchored on the lifelines themselves, not on activation bars; the plugin merges the activation bars. Calling `addActivation` is optional.
 - Number every message: pass `sequenceNumber` (`"1"`, `"2"`, `"5.1"`); empty means the next top-level number. A number already used is refused. Do not type `1:` into the label; VP prints the number and you would get `1: 1:`. A return message needs its own, next number.
-- `lifelineType`: `actor` | `boundary` | `control` | `entity` draws the icon (actor: see limitations); `""` or `participant` gives a plain box. It cannot be changed after messages exist; recreate the diagram instead.
+- `lifelineType`: `actor` | `boundary` | `control` | `entity` draws the icon (`actor` draws a native stick figure); `""` or `participant` gives a plain box. It cannot be changed after messages exist; recreate the diagram instead.
 - `messageType`: `sync` (solid, filled head), `async` (open head), `create` (dashed, lowers the lifeline head to the arrow), `destroy` (see limitations).
 - `addCombinedFragment(D, operator, guard, coveredLifelines, fromSeq, toSeq, operandStarts)`: operator `alt | opt | loop | break | par`; frames the messages numbered `fromSeq`..`toSeq` including sub-numbers (4.1, 4.2); several operands use guards `a|else` and `operandStarts` for the first message of operands 2..n. Add the messages first.
 - `autoLayoutDiagram` does nothing useful on sequence diagrams; to move a lifeline use `setElementBounds` (its messages follow). A label wider than its arrow pushes the lifelines to its right apart, so keep message labels short.
@@ -344,7 +344,7 @@ generateCode(C, "java", "vn.karaoke.model", "/abs/path/src", true, true, "")    
 These were tried exhaustively on Visual Paradigm Community Edition; they are limits of VP or its API, not mistakes in how you call the tools.
 
 - Component diagram: a provided/required interface cannot be drawn as a lollipop or assembly connector. Interfaces are always `<<interface>>` boxes.
-- Sequence diagram: a lifeline created through the API cannot be drawn as a stick figure. An `actor` lifeline is a box (a stick figure cannot anchor messages; they drift to x=0). If the user wants the figure they must change the shape by hand.
+- Sequence diagram: new `actor` participants use Visual Paradigm's native stick figure and activation bar. Existing actor boxes are not migrated. Create and destroy messages may originate at an actor but must target an ordinary lifeline.
 - Sequence diagram: `messageType="destroy"` ends the lifeline at the arrow but VP draws no destroy X.
 - Sequence diagram: `lifelineType` cannot change after messages exist; the guard text of a combined fragment operand is drawn by VP at the operand's top-left corner and can touch the first lifeline; it has no movable caption.
 - State diagram: VP always prints the name of an initial/final pseudo-state under the symbol; it cannot be hidden.

@@ -14,6 +14,7 @@ import com.vp.plugin.model.IActivation;
 import com.vp.plugin.model.IActor;
 import com.vp.plugin.model.IClass;
 import com.vp.plugin.model.ICombinedFragment;
+import com.vp.plugin.model.IInteractionActor;
 import com.vp.plugin.model.IInteractionConstraint;
 import com.vp.plugin.model.IInteractionLifeLine;
 import com.vp.plugin.model.IInteractionOperand;
@@ -42,11 +43,6 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
   // the lifeline reads as a single execution bar. diagramName -> lifelineId -> continuous bar id.
   private final java.util.Map<String, java.util.Map<String, String>> continuousBarId =
       new java.util.HashMap<>();
-  // Actor lifelines get their covered bar stretched the full diagram length (first message ->
-  // last),
-  // not just their own active span. diagramName -> set of actor lifeline ids.
-  private final java.util.Map<String, java.util.Set<String>> actorLifelineIds =
-      new java.util.HashMap<>();
   // Lifelines that got their destroy message: diagramName -> lifeline ids.
   private final java.util.Map<String, java.util.Set<String>> destroyedLifelines =
       new java.util.HashMap<>();
@@ -71,7 +67,6 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
             openStacks.remove(diagramName);
             myActivations.remove(diagramName);
             continuousBarId.remove(diagramName);
-            actorLifelineIds.remove(diagramName);
             destroyedLifelines.remove(diagramName);
             return "Created sequence diagram: " + diagramName;
           });
@@ -88,9 +83,8 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
               + " classifier (\"\" = lifelineName; an existing class or actor of the project with"
               + " that name is reused, never modified). lifelineType: actor | boundary | control"
               + " | entity | participant or \"\" (plain box); boundary/control/entity draw the"
-              + " robustness icon for this lifeline only. An actor lifeline is drawn with a box"
-              + " head: Visual Paradigm does not draw a stick figure for a lifeline created"
-              + " through the API (its stick-figure actor cannot anchor messages)")
+              + " robustness icon for this lifeline only. Actor draws a native stick figure"
+              + " that can send and receive messages.")
   public String addLifeline(
       String diagramName,
       String lifelineName,
@@ -117,7 +111,9 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
                   + lifelineType
                   + "': use actor, boundary, control, entity, participant or \"\"";
             }
-            if (SequenceDiagramUtils.findLifelineByName(diagram, name) != null) {
+            if (SequenceDiagramUtils.findParticipantByName(diagram, name) != null
+                || ("actor".equals(type) && alias != null && !alias.isBlank()
+                    && SequenceDiagramUtils.findParticipantByName(diagram, alias.trim()) != null)) {
               return "Lifeline already on diagram: "
                   + name
                   + " (lifeline names are the handles used by addMessage)";
@@ -130,11 +126,8 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
             // after the widest head so far, keeping the usual gap between lifelines.
             int headWidth = Math.max(LIFELINE_W, estimateHeadWidth(name));
             int participantX = nextParticipantX(diagram);
-            // Every participant is a real lifeline so its activation bars and message arrows anchor
-            // correctly. An actor lifeline gets a real IActor as its base classifier.
-            IInteractionLifeLine lifeline = getModelElementFactory().createInteractionLifeLine();
-            // An actor/class of that name already in the project is the lifeline's classifier
-            // (VP would rename a second root element of the same type and name).
+            IModelElement participant;
+            // Reuse the classifier without changing it; the sequence shape owns its presentation.
             boolean reused;
             if (isActor) {
               IActor baseActor = findRootElement(classifierName, IActor.class);
@@ -143,8 +136,11 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
                 baseActor = getModelElementFactory().createActor();
                 nameInOwner(baseActor, null, classifierName);
               }
-              lifeline.setBaseClassifier(baseActor);
+              IInteractionActor actor = getModelElementFactory().createInteractionActor();
+              actor.setReferencedActor(baseActor);
+              participant = actor;
             } else {
+              IInteractionLifeLine lifeline = getModelElementFactory().createInteractionLifeLine();
               IClass baseClass = findRootElement(classifierName, IClass.class);
               reused = baseClass != null;
               if (baseClass == null) {
@@ -152,29 +148,34 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
                 nameInOwner(baseClass, null, classifierName);
               }
               lifeline.setBaseClassifier(baseClass);
-            }
-            if (ROBUSTNESS_TYPES.contains(type)) {
-              // The robustness icon comes from the lifeline's own stereotype: the shared class is
-              // left alone, so its boxes on class diagrams keep their notation.
-              lifeline.setClassLevelStereotype(false);
-              lifeline.addStereotype(type);
-            }
-            addToDiagram(diagram, lifeline, name);
-            IShapeUIModel headShape = findLifelineShape(diagram, lifeline);
-            if (headShape != null) {
-              headShape.setBounds(participantX, LIFELINE_Y0, headWidth, LIFELINE_HEAD_H);
-              if (headShape instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel) {
-                ((com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel) headShape)
-                    .setShowClassifier(false);
+              if (ROBUSTNESS_TYPES.contains(type)) {
+                // Use the lifeline's own stereotype; do not alter the shared class.
+                lifeline.setClassLevelStereotype(false);
+                lifeline.addStereotype(type);
               }
+              participant = lifeline;
             }
-            if (alias != null && !alias.trim().isEmpty()) {
-              lifeline.setNickname(alias.trim());
-            }
+            String nickname = alias == null ? "" : alias.trim();
+            IShapeUIModel headShape;
             if (isActor) {
-              actorLifelineIds
-                  .computeIfAbsent(diagram.getName(), k -> new java.util.HashSet<>())
-                  .add(lifeline.getId());
+              participant.setName(nickname.isEmpty() ? name : nickname);
+              headShape = (IShapeUIModel) getDiagramManager().createDiagramElement(diagram, participant);
+              headShape.setCustomText(name);
+              headShape.setBounds(participantX, LIFELINE_Y0,
+                  Math.max(headWidth, estimateHeadWidth(nickname)), 150);
+            } else {
+              addToDiagram(diagram, participant, name);
+              headShape = findLifelineShape(diagram, participant);
+              if (headShape != null) {
+                headShape.setBounds(participantX, LIFELINE_Y0, headWidth, LIFELINE_HEAD_H);
+                if (headShape instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel) {
+                  ((com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel) headShape)
+                      .setShowClassifier(false);
+                }
+              }
+              if (!nickname.isEmpty()) {
+                ((IInteractionLifeLine) participant).setNickname(nickname);
+              }
             }
 
             StringBuilder result = new StringBuilder();
@@ -243,8 +244,11 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
               return diagramNotFound(diagramName);
             }
 
-            IInteractionLifeLine lifeline =
-                SequenceDiagramUtils.findLifelineByName(diagram, lifelineName);
+            IModelElement participant = SequenceDiagramUtils.findParticipantByName(diagram, lifelineName);
+            if (participant instanceof IInteractionActor) {
+              return "Actor '" + lifelineName + "' already has its native activation bar";
+            }
+            IInteractionLifeLine lifeline = (IInteractionLifeLine) participant;
             if (lifeline == null) {
               return "Lifeline not found: " + lifelineName;
             }
@@ -417,8 +421,8 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
             List<IShapeUIModel> covered = new ArrayList<>();
             if (coveredLifelines != null && !coveredLifelines.trim().isEmpty()) {
               for (String lifelineName : coveredLifelines.split(",")) {
-                IInteractionLifeLine lifeline =
-                    SequenceDiagramUtils.findLifelineByName(diagram, lifelineName.trim());
+                IModelElement lifeline =
+                    SequenceDiagramUtils.findParticipantByName(diagram, lifelineName.trim());
                 IShapeUIModel shape =
                     lifeline == null ? null : findLifelineShape(diagram, lifeline);
                 if (shape != null) {
@@ -429,7 +433,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
                 }
               }
             } else {
-              for (IInteractionLifeLine lifeline : SequenceDiagramUtils.getAllLifelines(diagram)) {
+              for (IModelElement lifeline : SequenceDiagramUtils.getAllParticipants(diagram)) {
                 IShapeUIModel shape = findLifelineShape(diagram, lifeline);
                 if (shape != null) {
                   fragment.addCoveredLifeLine(lifeline);
@@ -767,7 +771,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
               return diagramNotFound(diagramName);
             }
 
-            List<IInteractionLifeLine> lifelines = SequenceDiagramUtils.getAllLifelines(diagram);
+            List<IModelElement> lifelines = SequenceDiagramUtils.getAllParticipants(diagram);
             List<IMessage> messages = SequenceDiagramUtils.getAllMessages(diagram);
 
             // Build activation -> lifeline name reverse map
@@ -780,9 +784,11 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
 
             // Lifelines with base classifier and type
             report.append("Lifelines (").append(lifelines.size()).append("):\n");
-            for (IInteractionLifeLine ll : lifelines) {
+            for (IModelElement ll : lifelines) {
               report.append("  - ").append(ll.getName());
-              Object classifierObj = ll.getBaseClassifier();
+              Object classifierObj = ll instanceof IInteractionActor
+                  ? ((IInteractionActor) ll).getReferencedActor()
+                  : ((IInteractionLifeLine) ll).getBaseClassifier();
               if (classifierObj instanceof IModelElement) {
                 report.append(" [").append(((IModelElement) classifierObj).getName()).append("]");
                 if (classifierObj instanceof IClass) {
@@ -867,8 +873,8 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
                   List<String> coveredNames = new ArrayList<>();
                   while (llIter.hasNext()) {
                     Object llObj = llIter.next();
-                    if (llObj instanceof IInteractionLifeLine) {
-                      coveredNames.add(((IInteractionLifeLine) llObj).getName());
+                    if (llObj instanceof IModelElement) {
+                      coveredNames.add(((IModelElement) llObj).getName());
                     }
                   }
                   if (!coveredNames.isEmpty()) {
@@ -901,7 +907,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
       IModelElement end,
       IActivation activation,
       java.util.Map<IActivation, String> activationToLifeline) {
-    if (end instanceof IInteractionLifeLine || end instanceof IActor) {
+    if (end instanceof IInteractionLifeLine || end instanceof IInteractionActor || end instanceof IActor) {
       return end.getName();
     }
     if (end instanceof IActivation && activationToLifeline.containsKey(end)) {
@@ -923,7 +929,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
       int width,
       int height) {
     if (!(diagram instanceof IInteractionDiagramUIModel)
-        || !(de instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel)) {
+        || !(isParticipantShape(de))) {
       return null;
     }
     // A lifeline is the anchor of its messages and activation bars: they have to move with the
@@ -947,7 +953,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
     int left = Math.max(x, 0);
     String note = "";
     for (IDiagramElement other : getDiagramElementsList(sequence)) {
-      if (other instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel
+      if (isParticipantShape(other)
           && !other.getId().equals(head.getId())
           && left < other.getX() + other.getWidth() + LIFELINE_GAP
           && other.getX() < left + newWidth + LIFELINE_GAP) {
@@ -978,13 +984,11 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
       }
     }
     refitFragments(sequence);
-    if (head.getModelElement() instanceof IInteractionLifeLine) {
-      int lowest = 0;
-      for (MessageRow row : rows) {
-        lowest = Math.max(lowest, row.bottom());
-      }
-      extendLifelineToY(sequence, (IInteractionLifeLine) head.getModelElement(), lowest);
+    int lowest = 0;
+    for (MessageRow row : rows) {
+      lowest = Math.max(lowest, row.bottom());
     }
+    extendLifelineToY(sequence, head.getModelElement(), lowest);
     // the arrows last: moving a bar or the head afterwards would put their ends back
     redrawMessages(sequence, rows, java.util.Collections.singleton(head.getId()));
     routeNoteAnchors(sequence);
@@ -1003,7 +1007,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
   protected int[] noteSpotOwn(
       IDiagramUIModel diagram, IShapeUIModel note, IShapeUIModel target, int w, int h) {
     if (!(diagram instanceof IInteractionDiagramUIModel)
-        || !(target instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel)) {
+        || !(isParticipantShape(target))) {
       return null;
     }
     List<int[]> notes = new java.util.ArrayList<>();
@@ -1031,7 +1035,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
     if (!(diagram instanceof IInteractionDiagramUIModel)) {
       return false;
     }
-    boolean lifeline = target instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel;
+    boolean lifeline = isParticipantShape(target);
     List<int[]> route =
         com.brunnen.vp.mcp.util.NoteAnchor.route(
             new int[] {note.getX(), note.getY(), note.getWidth(), note.getHeight()},
@@ -1053,7 +1057,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
     List<MessageRow> rows = messageRows(sequence);
     java.util.Set<String> heads = new java.util.HashSet<>();
     for (IDiagramElement de : getDiagramElementsList(sequence)) {
-      if (de instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel) {
+      if (isParticipantShape(de)) {
         heads.add(de.getId());
       }
     }
@@ -1138,7 +1142,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
     java.util.Set<String> moved = new java.util.HashSet<>();
     List<Integer> oldCenters = new ArrayList<>();
     for (IDiagramElement de : getDiagramElementsList(diagram)) {
-      if (de instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel
+      if (isParticipantShape(de)
           && de.getX() >= fromX) {
         oldCenters.add(de.getX() + de.getWidth() / 2);
         moved.add(de.getId());
@@ -1175,9 +1179,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
       IModelElement[] covered = ((ICombinedFragment) de.getModelElement()).toCoveredLifeLineArray();
       for (IModelElement lifeline : covered == null ? new IModelElement[0] : covered) {
         IShapeUIModel shape =
-            lifeline instanceof IInteractionLifeLine
-                ? findLifelineShape(diagram, (IInteractionLifeLine) lifeline)
-                : null;
+            lifeline == null ? null : findLifelineShape(diagram, lifeline);
         if (shape != null) {
           left = Math.min(left, shape.getX() - FRAGMENT_MARGIN);
           right = Math.max(right, shape.getX() + shape.getWidth() + FRAGMENT_MARGIN);
@@ -1287,8 +1289,8 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
           + " (the book labels every message, e.g. \"goi\" or \"tra ve\")";
     }
     // All participants are real lifelines (boundary/entity/control + actor-as-box).
-    IInteractionLifeLine from = SequenceDiagramUtils.findLifelineByName(diagram, fromLifeline);
-    IInteractionLifeLine to = SequenceDiagramUtils.findLifelineByName(diagram, toLifeline);
+    IModelElement from = SequenceDiagramUtils.findParticipantByName(diagram, fromLifeline);
+    IModelElement to = SequenceDiagramUtils.findParticipantByName(diagram, toLifeline);
     if (from == null) {
       return "From lifeline not found: " + fromLifeline;
     }
@@ -1296,6 +1298,9 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
       return "To lifeline not found: " + toLifeline;
     }
 
+    if (!special.isEmpty() && to instanceof IInteractionActor) {
+      return "Error adding message: a native actor cannot be the target of a " + special + " message";
+    }
     boolean self = from.getId().equals(to.getId());
     if (!special.isEmpty() && self) {
       return "A " + special + " message goes to another lifeline, not to the same one";
@@ -1416,17 +1421,18 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
     // VP just created a small activation per message end. Rather than add a new bar, grow the
     // lifeline's first (top) activation down to cover the small ones beside it, so the lifeline
     // reads as one continuous execution bar.
-    coverTopBar(diagram, from, y);
-    coverTopBar(diagram, to, y);
-    if (self) {
-      coverTopBar(diagram, from, y + SELF_LOOP_H + 4);
+    if (from instanceof IInteractionLifeLine) {
+      coverTopBar(diagram, (IInteractionLifeLine) from, y);
     }
-    // Actors carry one bar down the whole diagram (first step -> last), so stretch theirs to the
-    // top and to the latest message on every message.
-    extendActorBarsFull(diagram, y);
+    if (to instanceof IInteractionLifeLine) {
+      coverTopBar(diagram, (IInteractionLifeLine) to, y);
+    }
+    if (self && from instanceof IInteractionLifeLine) {
+      coverTopBar(diagram, (IInteractionLifeLine) from, y + SELF_LOOP_H + 4);
+    }
     if ("destroy".equals(special)) {
       // the lifeline ends where it is destroyed, with the X marker
-      to.setStopped(true);
+      ((IInteractionLifeLine) to).setStopped(true);
       toShape.setBounds(
           toShape.getX(), toShape.getY(), toShape.getWidth(), y + DESTROY_TAIL - toShape.getY());
       gone.add(to.getId());
@@ -1526,29 +1532,6 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
       if (stub.getLineModel() != null) {
         stub.getLineModel().setTransparency(100, true);
       }
-    }
-  }
-
-  /** Stretch each actor's covered bar to span the whole diagram (MSG_TOP_Y down to {@code y}). */
-  private void extendActorBarsFull(IInteractionDiagramUIModel diagram, int y) {
-    java.util.Set<String> actors = actorLifelineIds.get(diagram.getName());
-    java.util.Map<String, String> bars = continuousBarId.get(diagram.getName());
-    if (actors == null || bars == null) {
-      return;
-    }
-    int top = MSG_TOP_Y - 2;
-    for (String lifelineId : actors) {
-      String barId = bars.get(lifelineId);
-      if (barId == null) {
-        continue; // actor's bar not created yet (no message has touched it)
-      }
-      IActivationUIModel bar = findActivationShapeById(diagram, barId);
-      if (bar == null) {
-        continue;
-      }
-      int bottom = Math.max(bar.getY() + bar.getHeight(), y + 8);
-      bar.setBounds(bar.getX(), top, IActivationUIModel.BODY_WIDTH, bottom - top);
-      hideStubsUnder(diagram, bar);
     }
   }
 
@@ -1745,7 +1728,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
     }
     for (IDiagramElement de : getDiagramElementsList(diagram)) {
       if (!(de instanceof IShapeUIModel)
-          || de instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel
+          || isParticipantShape(de)
           || ((IShapeUIModel) de).getParent() != null) {
         continue;
       }
@@ -1756,7 +1739,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
       }
       shiftShape((IShapeUIModel) de, fromY - 4, dy);
     }
-    for (IInteractionLifeLine lifeline : SequenceDiagramUtils.getAllLifelines(diagram)) {
+    for (IModelElement lifeline : SequenceDiagramUtils.getAllParticipants(diagram)) {
       extendLifelineToY(diagram, lifeline, lowest);
     }
   }
@@ -1801,13 +1784,18 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
     return null;
   }
 
+  private static boolean isParticipantShape(IDiagramElement shape) {
+    return shape instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel
+        || shape instanceof com.vp.plugin.diagram.shape.IInteractionActorUIModel;
+  }
+
   /** Left edge for the next lifeline: right of the rightmost head plus the usual gap. */
   private int nextParticipantX(IInteractionDiagramUIModel diagram) {
     int right = -1;
     Iterator<?> iter = diagram.diagramElementIterator();
     while (iter.hasNext()) {
       Object obj = iter.next();
-      if (obj instanceof com.vp.plugin.diagram.shape.IInteractionLifeLineUIModel) {
+      if (obj instanceof IDiagramElement && isParticipantShape((IDiagramElement) obj)) {
         IShapeUIModel head = (IShapeUIModel) obj;
         right = Math.max(right, head.getX() + head.getWidth());
       }
@@ -1821,7 +1809,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
   }
 
   private IShapeUIModel findLifelineShape(
-      IInteractionDiagramUIModel diagram, IInteractionLifeLine lifeline) {
+      IInteractionDiagramUIModel diagram, IModelElement lifeline) {
     String lifelineId = lifeline.getId();
     Iterator<?> iter = diagram.diagramElementIterator();
     while (iter.hasNext()) {
@@ -1845,7 +1833,7 @@ public class SequenceDiagramMcpTools extends AbstractDiagramMcpTools {
 
   /** Grow a lifeline's dashed line so it extends below message position {@code y}. */
   private void extendLifelineToY(
-      IInteractionDiagramUIModel diagram, IInteractionLifeLine lifeline, int y) {
+      IInteractionDiagramUIModel diagram, IModelElement lifeline, int y) {
     IShapeUIModel shape = findLifelineShape(diagram, lifeline);
     if (shape == null) {
       return;

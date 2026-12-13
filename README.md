@@ -8,7 +8,7 @@ A Model Context Protocol (MCP) server plugin for Visual Paradigm (including Comm
 
 > **Copy & Paste this prompt to your AI Agent (Antigravity / Claude Code / Cursor / Codex):**
 > ```text
-> Hãy đọc repo https://github.com/minh2808/visual-paradigm-mcp-plugin và tự động cài đặt Visual Paradigm MCP cho tôi.
+> Hãy đọc repo https://github.com/hieuwwww/visual-paradigm-mcp-plugin và tự động cài đặt Visual Paradigm MCP cho tôi.
 > ```
 
 ### Instructions for AI Agents
@@ -16,12 +16,12 @@ If a user asks you to install or set up this Visual Paradigm MCP Server, **DO NO
 
 - **Windows (PowerShell)**:
   ```powershell
-  git clone https://github.com/minh2808/visual-paradigm-mcp-plugin.git "$env:TEMP\vp-mcp-setup"
+  git clone https://github.com/hieuwwww/visual-paradigm-mcp-plugin.git "$env:TEMP\vp-mcp-setup"
   powershell -ExecutionPolicy Bypass -File "$env:TEMP\vp-mcp-setup\setup.ps1"
   ```
 - **macOS / Linux (Bash)**:
   ```bash
-  git clone https://github.com/minh2808/visual-paradigm-mcp-plugin.git /tmp/vp-mcp-setup
+  git clone https://github.com/hieuwwww/visual-paradigm-mcp-plugin.git /tmp/vp-mcp-setup
   bash /tmp/vp-mcp-setup/setup.sh
   ```
 
@@ -265,17 +265,17 @@ Build, test and install with the `./run` command:
    Claude Code:
 
    ```text
-   /plugin marketplace add orgatex/visual-paradigm-mcp-plugin
+   /plugin marketplace add hieuwwww/visual-paradigm-mcp-plugin
    /plugin install visual-paradigm@visual-paradigm-mcp
    ```
 
    On Claude Code 2.1.275 or later one line does both:
-   `/plugin install visual-paradigm --marketplace orgatex/visual-paradigm-mcp-plugin`.
+   `/plugin install visual-paradigm --marketplace hieuwwww/visual-paradigm-mcp-plugin`.
 
    Codex:
 
    ```bash
-   codex plugin marketplace add orgatex/visual-paradigm-mcp-plugin
+   codex plugin marketplace add hieuwwww/visual-paradigm-mcp-plugin
    codex plugin add visual-paradigm@visual-paradigm-mcp
    ```
 
